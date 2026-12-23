@@ -91,6 +91,58 @@ cursor.executemany(
 
 conn.commit()
 
+# TASK 7: Add an index for searches and joins by customer_id
+print("\n===== TASK 7: INDEX ON ORDERS.CUSTOMER_ID =====")
+
+cursor.execute("""
+CREATE INDEX IF NOT EXISTS idx_orders_customer_id
+ON orders(customer_id)
+""")
+conn.commit()
+print("Index idx_orders_customer_id is ready.")
+
+# EXPLAIN QUERY PLAN shows whether SQLite uses the index or scans the table.
+print("\n===== QUERY PLAN: SEARCH ORDERS BY CUSTOMER_ID =====")
+cursor.execute("""
+EXPLAIN QUERY PLAN
+SELECT order_id, order_date, amount
+FROM orders
+WHERE customer_id = ?
+""", (2,))
+
+for row in cursor.fetchall():
+    print(row)
+
+# TASK 8: Optimize a join by aggregating orders before joining customers.
+# This avoids joining every order row when only each customer's total is needed.
+print("\n===== TASK 8: OPTIMIZED CUSTOMER REVENUE JOIN =====")
+
+optimized_join = """
+SELECT c.name, order_totals.total_purchase
+FROM customers AS c
+JOIN (
+    SELECT customer_id, SUM(amount) AS total_purchase
+    FROM orders
+    GROUP BY customer_id
+) AS order_totals ON order_totals.customer_id = c.customer_id
+WHERE order_totals.total_purchase > 50000
+ORDER BY order_totals.total_purchase DESC
+"""
+
+cursor.execute(optimized_join)
+for row in cursor.fetchall():
+    print(row)
+
+print("\n===== QUERY PLAN: OPTIMIZED JOIN =====")
+cursor.execute("EXPLAIN QUERY PLAN " + optimized_join)
+for row in cursor.fetchall():
+    print(row)
+
+print("\n===== WHEN AN INDEX SHOULD NOT BE USED =====")
+print("Avoid adding an index to a very small table or a column with very few distinct values.")
+print("Indexes also add storage and slow INSERT, UPDATE, and DELETE operations because the index must be maintained.")
+print("If a query reads most rows, a table scan can be faster than using an index.")
+
 # TASK 1: Total Orders Per Customer
 print("\n===== TASK 1: TOTAL ORDERS PER CUSTOMER =====")
 
